@@ -32,3 +32,18 @@ jobs:
         run: node -e "const p=require('./package.json'); for (const k of ['dependencies','devDependencies','optionalDependencies','peerDependencies']) if (p[k] && Object.keys(p[k]).length) { console.error(k+' must stay empty'); process.exit(1) }"
       - name: Tests (scoring, injection corpus, security invariants)
         run: npm test
+
+  # Single check for branch protection: passes only when every job above passed
+  # (or was skipped on purpose). The "main protection" ruleset requires it.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
